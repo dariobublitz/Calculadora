@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calculadora de precio y ganancia</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="container">
+    <header class="container-header">
+      <h1>Calculadora de precio y ganancia</h1>
+      <p class="subtitle">Ingresa los datos para obtener el precio final y la ganancia esperada.</p>
+    </header>
+
+    <div class="container-columns">
+      <div class="column column-input">
+        <form id="form" novalidate>
+          <div class="field">
+            <label for="costo">Costo de la materia prima ($)</label>
+            <input type="text" id="costo" name="costo" inputmode="decimal" placeholder="Ej: 100" autocomplete="off">
+            <span class="error-msg" id="costo-error"></span>
+          </div>
+
+          <div class="field">
+            <label for="margen">Margen de ganancia deseado (%)</label>
+            <input type="text" id="margen" name="margen" inputmode="decimal" placeholder="Ej: 30" autocomplete="off">
+            <span class="error-msg" id="margen-error"></span>
+          </div>
+
+          <div class="field">
+            <label for="impuesto">Impuesto (%)</label>
+            <input type="text" id="impuesto" name="impuesto" inputmode="decimal" placeholder="Ej: 16" autocomplete="off">
+            <span class="error-msg" id="impuesto-error"></span>
+          </div>
+
+          <div class="field">
+            <label for="cantidad">Cantidad de ventas esperadas</label>
+            <input type="text" id="cantidad" name="cantidad" inputmode="numeric" placeholder="Ej: 100" autocomplete="off">
+            <span class="error-msg" id="cantidad-error"></span>
+          </div>
+
+          <button type="submit">Calcular</button>
+        </form>
+      </div>
+
+      <section class="column column-results" id="results">
+        <h2>Resultados del cálculo</h2>
+        <div class="result-row">
+          <span class="result-label">Precio de venta (antes de impuesto)</span>
+          <span class="result-value result-value--default" id="precio-antes">$0.00</span>
+        </div>
+        <div class="result-row">
+          <span class="result-label">Monto del impuesto</span>
+          <span class="result-value result-value--tax" id="monto-impuesto">$0.00</span>
+        </div>
+        <div class="result-row result-row--highlight">
+          <span class="result-label">Precio final sugerido</span>
+          <span class="result-value result-value--final" id="precio-final">$0.00</span>
+        </div>
+        <div class="result-row">
+          <span class="result-label">Ganancia neta (por unidad)</span>
+          <span class="result-value result-value--profit" id="ganancia-unidad">$0.00</span>
+        </div>
+        <div class="result-row">
+          <span class="result-label">Margen de ganancia real</span>
+          <span class="result-value result-value--margin" id="margen-real">0.00%</span>
+        </div>
+        <div class="result-row">
+          <span class="result-label">Ganancia total esperada</span>
+          <span class="result-value result-value--total" id="ganancia-total">$0.00</span>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    // Misma lógica de validación que en calcular_precio.js
+    function parsearNumero(valor, nombre) {
+      const num = parseFloat(String(valor).replace(',', '.'));
+      if (isNaN(num) || num < 0) {
+        throw new Error(`"${nombre}" debe ser un número válido mayor o igual a 0.`);
+      }
+      return num;
+    }
+
+    // Cálculos (misma lógica que en calcular_precio.js)
+    function calcular(costoMateriaPrima, margenGanancia, impuesto, cantidadVentas) {
+      const precioAntesImpuesto = costoMateriaPrima * (1 + margenGanancia / 100);
+      const precioFinal = precioAntesImpuesto * (1 + impuesto / 100);
+      const montoImpuesto = precioFinal - precioAntesImpuesto;
+      const gananciaPorUnidad = precioAntesImpuesto - costoMateriaPrima;
+      const gananciaTotal = gananciaPorUnidad * cantidadVentas;
+      const margenReal = precioAntesImpuesto > 0 ? (gananciaPorUnidad / precioAntesImpuesto) * 100 : 0;
+      return {
+        precioAntesImpuesto,
+        montoImpuesto,
+        precioFinal,
+        gananciaPorUnidad,
+        gananciaTotal,
+        margenReal
+      };
+    }
+
+    const form = document.getElementById('form');
+    const fields = {
+      costo: { input: document.getElementById('costo'), error: document.getElementById('costo-error'), nombre: 'Costo materia prima' },
+      margen: { input: document.getElementById('margen'), error: document.getElementById('margen-error'), nombre: 'Margen de ganancia' },
+      impuesto: { input: document.getElementById('impuesto'), error: document.getElementById('impuesto-error'), nombre: 'Impuesto' },
+      cantidad: { input: document.getElementById('cantidad'), error: document.getElementById('cantidad-error'), nombre: 'Cantidad de ventas' }
+    };
+
+    function mostrarError(campo, mensaje) {
+      fields[campo].input.classList.add('error');
+      fields[campo].error.textContent = mensaje;
+      fields[campo].error.classList.add('visible');
+    }
+
+    function limpiarErrores() {
+      Object.keys(fields).forEach(campo => {
+        fields[campo].input.classList.remove('error');
+        fields[campo].error.textContent = '';
+        fields[campo].error.classList.remove('visible');
+      });
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      limpiarErrores();
+
+      let costoMateriaPrima, margenGanancia, impuesto, cantidadVentas;
+      let hayError = false;
+
+      try {
+        costoMateriaPrima = parsearNumero(fields.costo.input.value.trim(), fields.costo.nombre);
+      } catch (err) {
+        mostrarError('costo', err.message);
+        hayError = true;
+      }
+
+      try {
+        margenGanancia = parsearNumero(fields.margen.input.value.trim(), fields.margen.nombre);
+      } catch (err) {
+        mostrarError('margen', err.message);
+        hayError = true;
+      }
+
+      try {
+        impuesto = parsearNumero(fields.impuesto.input.value.trim(), fields.impuesto.nombre);
+      } catch (err) {
+        mostrarError('impuesto', err.message);
+        hayError = true;
+      }
+
+      try {
+        cantidadVentas = parsearNumero(fields.cantidad.input.value.trim(), fields.cantidad.nombre);
+      } catch (err) {
+        mostrarError('cantidad', err.message);
+        hayError = true;
+      }
+
+      if (hayError) return;
+
+      const r = calcular(costoMateriaPrima, margenGanancia, impuesto, cantidadVentas);
+
+      document.getElementById('precio-antes').textContent = '$' + r.precioAntesImpuesto.toFixed(2);
+      document.getElementById('monto-impuesto').textContent = '$' + r.montoImpuesto.toFixed(2);
+      document.getElementById('precio-final').textContent = '$' + r.precioFinal.toFixed(2);
+      document.getElementById('ganancia-unidad').textContent = '$' + r.gananciaPorUnidad.toFixed(2);
+      document.getElementById('margen-real').textContent = r.margenReal.toFixed(2) + '%';
+      document.getElementById('ganancia-total').textContent = '$' + r.gananciaTotal.toFixed(2);
+    });
+  </script>
+</body>
+</html>
